@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smile Life MVP</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    input, button { padding: 10px 14px; border-radius: 8px; border: 0; font-size: 15px; }
+    button { background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0; }
+    .tile { background: #1e293b; border-radius: 10px; padding: 10px; min-height: 76px; border: 1px solid #334155; }
+    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: #1e293b; padding: 12px; border-radius: 10px; }
+    .badge { display: inline-block; background: #facc15; color: #0f172a; padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Smile Life MVP</h1>
+  <div class="row">
+    <input id="room" placeholder="Code salon (ex. VOL42)" />
+    <input id="name" placeholder="Ton prénom" />
+    <button id="joinBtn">Rejoindre</button>
+    <button id="rollBtn" disabled>Jouer mon tour</button>
+  </div>
+  <p id="status">Entre un code salon pour démarrer.</p>
+  <div class="players" id="players"></div>
+  <div class="grid" id="board"></div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const roomInput = document.getElementById("room");
+    const nameInput = document.getElementById("name");
+    const joinBtn = document.getElementById("joinBtn");
+    const rollBtn = document.getElementById("rollBtn");
+    roomInput.value = params.get("room") || "VOL42";
+
+    let myId = localStorage.getItem("smile_player_id") || "";
+    let currentRoom = "";
+    let source = null;
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    function render(state) {
+      document.getElementById("status").textContent = `Salon ${state.code} — ${state.lastEvent}`;
+      rollBtn.disabled = state.activePlayerId !== myId;
+
+      const playersEl = document.getElementById("players");
+      playersEl.innerHTML = state.players.map((p, i) => `
+        <div class="card">
+          <strong>${escapeHtml(p.name)}</strong> ${i === state.turnIndex ? '<span class="badge">Tour actif</span>' : ''}
+          <div>Cash: ${p.cash}€ · Smile: ${p.smile}</div>
+        </div>
+      `).join("");
+
+      const boardEl = document.getElementById("board");
+      boardEl.innerHTML = state.tiles.map((label, idx) => {
+        const tokens = state.players.filter((p) => p.pos === idx).map((p) => escapeHtml(p.name)).join(", ");
+        return `<div class="tile"><strong>#${idx}</strong><div>${escapeHtml(label)}</div>${tokens ? `<div class="badge">${tokens}</div>` : ""}</div>`;
+      }).join("");
+    }
+
+    function connectSSE(code) {
+      if (source) source.close();
+      source = new EventSource(`/events?room=${encodeURIComponent(code)}`);
+      source.onmessage = (e) => render(JSON.parse(e.data));
+    }
+
+    joinBtn.onclick = async () => {
+      currentRoom = roomInput.value.trim().toUpperCase();
+      history.replaceState(null, "", `?room=${encodeURIComponent(currentRoom)}`);
+      const res = await fetch("/api/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room: currentRoom, name: nameInput.value, playerId: myId })
+      });
+      const data = await res.json();
+      if (!res.ok) return alert(data.error || "Erreur");
+      myId = data.playerId;
+      localStorage.setItem("smile_player_id", myId);
+      render(data.state);
+      connectSSE(currentRoom);
+    };
+
+    rollBtn.onclick = async () => {
+      const res = await fetch("/api/roll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ room: currentRoom, playerId: myId })
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.error || "Erreur");
+    };
+  </script>
+</body>
+</html>
