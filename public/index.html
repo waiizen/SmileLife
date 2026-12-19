@@ -2,105 +2,321 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Smile Life MVP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#172554" />
+  <title>Smile Life — jeu de cartes</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px; background: #0f172a; color: #f8fafc; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    input, button { padding: 10px 14px; border-radius: 8px; border: 0; font-size: 15px; }
-    button { background: #38bdf8; color: #0f172a; font-weight: 700; cursor: pointer; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0; }
-    .tile { background: #1e293b; border-radius: 10px; padding: 10px; min-height: 76px; border: 1px solid #334155; }
-    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .card { background: #1e293b; padding: 12px; border-radius: 10px; }
-    .badge { display: inline-block; background: #facc15; color: #0f172a; padding: 2px 6px; border-radius: 6px; font-size: 12px; margin-top: 6px; }
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0b1220;
+      color: #f8fafc;
+      --panel: #172033;
+      --line: #334155;
+      --muted: #a7b3c7;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; padding: 18px 16px 230px; }
+    button, input, select { font: inherit; }
+    button {
+      border: 0; border-radius: 9px; padding: 10px 13px; font-weight: 750;
+      color: #082f49; background: var(--accent); cursor: pointer;
+    }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+    input, select { color: #f8fafc; background: #0f172a; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+    .shell { max-width: 1050px; margin: auto; }
+    header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
+    h1 { margin: 0; font-size: clamp(1.5rem, 5vw, 2rem); }
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    .room { color: var(--muted); font-size: .9rem; }
+    .join { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 13px; }
+    .join input { min-width: 120px; flex: 1; }
+    .topline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 10px; }
+    .metric, .player, .event, .waiting, .result { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+    .metric { padding: 10px; text-align: center; }
+    .metric strong { display: block; font-size: 1.15rem; }
+    .event { padding: 10px 12px; color: #dbeafe; margin-bottom: 14px; min-height: 42px; }
+    .players { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .player { padding: 12px; min-width: 0; }
+    .player.mine { border-color: #0ea5e9; box-shadow: inset 0 0 0 1px #0ea5e9; }
+    .player-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .player-title strong { overflow-wrap: anywhere; }
+    .score { color: #fde68a; white-space: nowrap; font-weight: 800; }
+    .hand-count, .muted, .empty { color: var(--muted); font-size: .82rem; }
+    .group { border-top: 1px solid #29364b; padding-top: 8px; margin-top: 8px; }
+    .group-label { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+    .played-list { display: flex; gap: 6px; flex-wrap: wrap; }
+    .played-card { border-radius: 7px; padding: 5px 7px; font-size: .78rem; color: #0f172a; font-weight: 700; }
+    .status { color: #dbeafe; font-size: .82rem; }
+    .badge { background: #facc15; color: #172033; border-radius: 999px; padding: 3px 8px; font-size: .72rem; font-weight: 800; }
+    .waiting, .result { padding: 12px; margin-top: 12px; }
+    .result { border-color: #eab308; color: #fef3c7; }
+    .hand-panel { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; background: rgba(11, 18, 32, .97); border-top: 1px solid #475569; padding: 11px max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+    .hand-inner { max-width: 1050px; margin: auto; }
+    .hand-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .hand-heading h2 { margin: 0; }
+    .hand { display: flex; gap: 9px; overflow-x: auto; overscroll-behavior-x: contain; padding: 1px 1px 6px; scrollbar-width: thin; }
+    .card { position: relative; flex: 0 0 178px; min-height: 145px; padding: 12px 10px 9px; border: 1px solid #64748b; border-radius: 11px; color: #0f172a; background: #e2e8f0; display: flex; flex-direction: column; gap: 5px; }
+    .card.unplayable { filter: saturate(.45); opacity: .69; }
+    .card h3 { font-size: .91rem; line-height: 1.15; margin: 15px 0 0; }
+    .type { font-size: .66rem; font-weight: 900; letter-spacing: .06em; }
+    .smiles { position: absolute; top: 7px; left: 7px; border-radius: 20px; padding: 2px 6px; background: #0f172a; color: #fde68a; font-size: .72rem; font-weight: 900; }
+    .details { font-size: .74rem; min-height: 18px; }
+    .reason { color: #7f1d1d; font-size: .7rem; line-height: 1.2; min-height: 28px; }
+    .card-actions { display: flex; align-items: center; gap: 5px; margin-top: auto; }
+    .card button { padding: 7px 8px; font-size: .73rem; flex: 1; }
+    .card .discard { background: #cbd5e1; color: #1e293b; }
+    .card select { width: 100%; color: #0f172a; background: #f8fafc; border-color: #94a3b8; padding: 5px; font-size: .7rem; }
+    .category-ETUDE { background: #bfdbfe; }
+    .category-METIER { background: #c7d2fe; }
+    .category-SALAIRE { background: #bbf7d0; }
+    .category-ACQUISITION { background: #fde68a; }
+    .category-FLIRT, .category-MARIAGE, .category-ENFANT, .category-ADULTERE { background: #fbcfe8; }
+    .category-MALUS { background: #fecaca; }
+    .category-SPECIALE { background: #ddd6fe; }
+    .retire { background: #fb7185; color: #4c0519; margin-left: auto; padding: 6px 9px; font-size: .75rem; }
+    .notice { color: #fca5a5; min-height: 1.2em; font-size: .85rem; margin: 6px 0 0; }
+    @media (max-width: 600px) {
+      body { padding: 12px 10px 224px; }
+      header { margin-bottom: 10px; }
+      .players { grid-template-columns: 1fr; gap: 9px; }
+      .player { padding: 10px; }
+      .topline { gap: 6px; }
+      .metric { padding: 8px 4px; font-size: .78rem; }
+      .metric strong { font-size: 1rem; }
+      .card { flex-basis: 164px; min-height: 142px; }
+      .hand-panel { padding-top: 8px; }
+      .join button { padding-inline: 10px; }
+    }
   </style>
 </head>
 <body>
-  <h1>Smile Life MVP</h1>
-  <div class="row">
-    <input id="room" placeholder="Code salon (ex. VOL42)" />
-    <input id="name" placeholder="Ton prénom" />
-    <button id="joinBtn">Rejoindre</button>
-    <button id="rollBtn" disabled>Jouer mon tour</button>
-  </div>
-  <p id="status">Entre un code salon pour démarrer.</p>
-  <div class="players" id="players"></div>
-  <div class="grid" id="board"></div>
+  <main class="shell">
+    <header>
+      <div>
+        <h1>Smile Life</h1>
+        <div class="room" id="roomLabel">Partie de cartes à 2 joueurs</div>
+      </div>
+      <button id="newGameBtn" hidden>Nouvelle partie</button>
+    </header>
+    <div class="join">
+      <input id="room" aria-label="Code du salon" placeholder="Code salon (ex. VOL42)" maxlength="20" />
+      <input id="name" aria-label="Prénom" placeholder="Ton prénom" maxlength="24" />
+      <button id="joinBtn">Rejoindre</button>
+    </div>
+    <div class="topline">
+      <div class="metric">Pioche<strong id="deckCount">—</strong></div>
+      <div class="metric">Mon score<strong id="myScore">—</strong></div>
+      <div class="metric">Score adverse<strong id="opponentScore">—</strong></div>
+    </div>
+    <div class="event" id="lastEvent" role="status">Entre un code de salon pour commencer.</div>
+    <div class="players" id="players"></div>
+    <div class="waiting" id="waiting" hidden>En attente d'un deuxième joueur… Partagez le code du salon.</div>
+    <div class="result" id="result" hidden></div>
+    <p class="notice" id="notice" role="alert"></p>
+  </main>
+
+  <section class="hand-panel" aria-label="Votre main">
+    <div class="hand-inner">
+      <div class="hand-heading">
+        <h2>Ma main <span class="muted" id="handCount"></span></h2>
+        <div class="card-actions">
+          <button id="drawBtn" disabled>Piocher</button>
+          <button id="resignBtn" class="retire" hidden>Démissionner</button>
+        </div>
+      </div>
+      <div class="hand" id="hand"><span class="empty">Rejoignez un salon pour voir vos cartes.</span></div>
+    </div>
+  </section>
 
   <script>
     const params = new URLSearchParams(location.search);
     const roomInput = document.getElementById("room");
     const nameInput = document.getElementById("name");
     const joinBtn = document.getElementById("joinBtn");
-    const rollBtn = document.getElementById("rollBtn");
+    const drawBtn = document.getElementById("drawBtn");
+    const resignBtn = document.getElementById("resignBtn");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const handEl = document.getElementById("hand");
+    const noticeEl = document.getElementById("notice");
     roomInput.value = params.get("room") || "VOL42";
+    nameInput.value = localStorage.getItem("smile_player_name") || "";
 
     let myId = localStorage.getItem("smile_player_id") || "";
     let currentRoom = "";
+    let currentState = null;
     let source = null;
 
     function escapeHtml(value) {
       return String(value).replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
       })[char]);
     }
 
-    function render(state) {
-      document.getElementById("status").textContent = `Salon ${state.code} — ${state.lastEvent}`;
-      rollBtn.disabled = state.activePlayerId !== myId;
+    function cardDetails(card) {
+      if (card.type === "METIER") return `${card.studiesReq} étude(s) · plafond ${card.maxSalary} € · ${card.status || "CDI"}`;
+      if (card.type === "SALAIRE") return `${card.salaryValue} €${card.spent ? " · dépensé" : ""}`;
+      if (card.type === "ACQUISITION") return `Coût : ${card.cost} €`;
+      if (card.type === "FLIRT" && card.allowsChildOutsideMarriage) return "Autorise un enfant hors mariage";
+      if (card.type === "MALUS") return "Attaque l'adversaire";
+      if (card.effect === "BONUS_TURN") return "Donne un tour bonus";
+      if (card.effect === "STEAL_SALARY") return "Vole un salaire disponible";
+      if (card.effect === "JOB_WITHOUT_STUDIES") return "Pose un métier sans étude";
+      return "";
+    }
 
-      const playersEl = document.getElementById("players");
-      playersEl.innerHTML = state.players.map((p, i) => `
-        <div class="card">
-          <strong>${escapeHtml(p.name)}</strong> ${i === state.turnIndex ? '<span class="badge">Tour actif</span>' : ''}
-          <div>Cash: ${p.cash}€ · Smile: ${p.smile}</div>
-        </div>
-      `).join("");
+    function groupCards(player, types, label) {
+      const cards = player.played.filter((card) => types.includes(card.type));
+      const extra = label === "Salaires et acquisitions"
+        ? `<div class="status">Salaires disponibles : ${player.played.filter((card) => card.type === "SALAIRE" && !card.spent).reduce((sum, card) => sum + card.salaryValue, 0)} €</div>`
+        : "";
+      const content = cards.length
+        ? `<div class="played-list">${cards.map((card) => `<span class="played-card category-${escapeHtml(card.type)}">${escapeHtml(card.name)}${card.type === "SALAIRE" ? ` · ${card.salaryValue} €${card.spent ? " ✓" : ""}` : ""} · ${card.smiles > 0 ? "+" : ""}${card.smiles}</span>`).join("")}</div>`
+        : '<div class="empty">Aucune carte</div>';
+      return `<div class="group"><div class="group-label">${label}</div>${extra}${content}</div>`;
+    }
 
-      const boardEl = document.getElementById("board");
-      boardEl.innerHTML = state.tiles.map((label, idx) => {
-        const tokens = state.players.filter((p) => p.pos === idx).map((p) => escapeHtml(p.name)).join(", ");
-        return `<div class="tile"><strong>#${idx}</strong><div>${escapeHtml(label)}</div>${tokens ? `<div class="badge">${tokens}</div>` : ""}</div>`;
+    function renderPlayer(player) {
+      const isMe = player.id === myId;
+      const job = player.played.find((card) => card.type === "METIER");
+      const turnBadge = currentState.activePlayerId === player.id ? '<span class="badge">À son tour</span>' : "";
+      return `<section class="player ${isMe ? "mine" : ""}">
+        <div class="player-title"><strong>${escapeHtml(player.name)} ${isMe ? "(vous)" : ""}</strong><span class="score">${player.score} Smiles</span></div>
+        <div class="hand-count">${isMe ? `${player.handCount} carte(s) en main` : `${player.handCount} carte(s) en main`}</div>
+        <div class="status">${turnBadge}${job ? ` Métier : ${escapeHtml(job.name)} (${escapeHtml(job.status || "CDI")}, plafond ${job.maxSalary} €)` : ""}</div>
+        ${groupCards(player, ["ETUDE", "METIER"], "Vie professionnelle")}
+        ${groupCards(player, ["SALAIRE", "ACQUISITION"], "Salaires et acquisitions")}
+        ${groupCards(player, ["FLIRT", "MARIAGE", "ENFANT", "ADULTERE"], "Vie sentimentale")}
+      </section>`;
+    }
+
+    function renderHand(state) {
+      const active = state.activePlayerId === myId;
+      document.getElementById("handCount").textContent = `(${state.hand.length})`;
+      if (!state.hand.length) {
+        handEl.innerHTML = `<span class="empty">${state.started ? "Aucune carte en main." : "En attente du début de la partie."}</span>`;
+        return;
+      }
+      handEl.innerHTML = state.hand.map((card) => {
+        const piston = card.effect === "JOB_WITHOUT_STUDIES" && card.targetIds.length > 0;
+        const actionLabel = card.action === "malus" ? "Attaquer" : card.type === "SPECIALE" ? "Jouer" : "Poser";
+        const canPlay = card.playable && active && state.phase === "action" && !state.finished;
+        const selector = piston
+          ? `<select data-target-for="${escapeHtml(card.id)}" aria-label="Métier à poser avec Piston">${card.targetIds.map((id) => {
+              const target = state.hand.find((held) => held.id === id);
+              return `<option value="${escapeHtml(id)}">${escapeHtml(target.name)}</option>`;
+            }).join("")}</select>`
+          : "";
+        return `<article class="card category-${escapeHtml(card.type)} ${card.playable ? "" : "unplayable"}">
+          <span class="smiles">${card.smiles > 0 ? "+" : ""}${card.smiles} ☺</span>
+          <span class="type">${escapeHtml(card.type)}</span>
+          <h3>${escapeHtml(card.name)}</h3>
+          <div class="details">${escapeHtml(cardDetails(card))}</div>
+          <div class="reason">${card.playable ? "" : escapeHtml(card.reason)}</div>
+          ${selector}
+          <div class="card-actions">
+            <button data-action="${card.action}" data-card="${escapeHtml(card.id)}" ${canPlay ? "" : "disabled"}>${actionLabel}</button>
+            <button class="discard" data-action="discard" data-card="${escapeHtml(card.id)}" ${active && state.phase === "action" && !state.finished ? "" : "disabled"}>Défausser</button>
+          </div>
+        </article>`;
       }).join("");
+    }
+
+    function render(state) {
+      currentState = state;
+      document.getElementById("roomLabel").textContent = `Salon ${state.code}`;
+      document.getElementById("deckCount").textContent = state.deckCount;
+      document.getElementById("lastEvent").textContent = state.lastEvent;
+      document.getElementById("players").innerHTML = state.players.map(renderPlayer).join("");
+      const me = state.players.find((player) => player.id === myId);
+      const opponent = state.players.find((player) => player.id !== myId);
+      document.getElementById("myScore").textContent = me ? me.score : "—";
+      document.getElementById("opponentScore").textContent = opponent ? opponent.score : "—";
+      document.getElementById("waiting").hidden = state.players.length > 1 || state.finished;
+      drawBtn.disabled = !me || state.activePlayerId !== myId || state.phase !== "draw" || state.finished;
+      drawBtn.textContent = state.phase === "action" && state.activePlayerId === myId ? "Carte piochée" : "Piocher";
+      const job = me && me.played.find((card) => card.type === "METIER");
+      resignBtn.hidden = !job || state.activePlayerId !== myId || state.phase !== "draw" || state.finished;
+      newGameBtn.hidden = !state.finished;
+      const result = document.getElementById("result");
+      result.hidden = !state.finished;
+      if (state.finished) {
+        const winner = state.players.find((player) => player.id === state.winnerId);
+        result.innerHTML = `${winner ? `<strong>${escapeHtml(winner.name)} remporte la partie !</strong>` : "<strong>Égalité !</strong>"} — ${state.players.map((player) => `${escapeHtml(player.name)} : ${player.score} Smiles`).join(" · ")}`;
+      }
+      renderHand(state);
     }
 
     function connectSSE(code) {
       if (source) source.close();
-      source = new EventSource(`/events?room=${encodeURIComponent(code)}`);
-      source.onmessage = (e) => render(JSON.parse(e.data));
+      source = new EventSource(`/events?room=${encodeURIComponent(code)}&playerId=${encodeURIComponent(myId)}`);
+      source.onmessage = (event) => render(JSON.parse(event.data));
+      source.onerror = () => {
+        if (source && source.readyState === EventSource.CLOSED) noticeEl.textContent = "Connexion temps réel interrompue. Rejoignez à nouveau le salon.";
+      };
     }
 
-    joinBtn.onclick = async () => {
-      currentRoom = roomInput.value.trim().toUpperCase();
-      history.replaceState(null, "", `?room=${encodeURIComponent(currentRoom)}`);
-      const res = await fetch("/api/join", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: currentRoom, name: nameInput.value, playerId: myId })
-      });
-      const data = await res.json();
-      if (!res.ok) return alert(data.error || "Erreur");
-      myId = data.playerId;
-      localStorage.setItem("smile_player_id", myId);
-      render(data.state);
-      connectSSE(currentRoom);
-    };
+    async function request(path, body) {
+      noticeEl.textContent = "";
+      try {
+        const response = await fetch(path, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, room: currentRoom, playerId: myId })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Une erreur est survenue.");
+        if (data.state) render(data.state);
+      } catch (error) {
+        noticeEl.textContent = error.message || "Impossible de joindre le serveur.";
+      }
+    }
 
-    rollBtn.onclick = async () => {
-      const res = await fetch("/api/roll", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: currentRoom, playerId: myId })
+    async function joinRoom() {
+      currentRoom = roomInput.value.trim().toUpperCase();
+      if (!currentRoom) {
+        noticeEl.textContent = "Saisissez un code de salon.";
+        return;
+      }
+      history.replaceState(null, "", `?room=${encodeURIComponent(currentRoom)}`);
+      try {
+        const response = await fetch("/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ room: currentRoom, name: nameInput.value, playerId: myId })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Impossible de rejoindre ce salon.");
+        myId = data.playerId;
+        localStorage.setItem("smile_player_id", myId);
+        localStorage.setItem("smile_player_name", nameInput.value);
+        noticeEl.textContent = "";
+        render(data.state);
+        connectSSE(currentRoom);
+      } catch (error) {
+        noticeEl.textContent = error.message || "Impossible de joindre le serveur.";
+      }
+    }
+
+    joinBtn.addEventListener("click", joinRoom);
+    drawBtn.addEventListener("click", () => request("/api/draw", {}));
+    resignBtn.addEventListener("click", () => request("/api/resign", {}));
+    newGameBtn.addEventListener("click", () => request("/api/new-game", {}));
+    handEl.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-action]");
+      if (!button || button.disabled) return;
+      const action = button.dataset.action;
+      const cardId = button.dataset.card;
+      const target = handEl.querySelector(`[data-target-for="${CSS.escape(cardId)}"]`);
+      request("/api/action", {
+        action,
+        cardId,
+        ...(target ? { targetCardId: target.value } : {})
       });
-      const data = await res.json();
-      if (!res.ok) alert(data.error || "Erreur");
-    };
+    });
+
+    if (myId && roomInput.value) joinRoom();
   </script>
 </body>
 </html>
